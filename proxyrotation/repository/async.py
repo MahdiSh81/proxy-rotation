@@ -14,10 +14,9 @@ from ..repository import URL_freesources, URL_sanity, abc_Repository
 if platform.system().lower() != "windows":
     import uvloop
 
-    #
-    asyncio.set_event_loop_policy(uvloop.EventLoopPolicy())
+    _loop_factory = uvloop.new_event_loop
 else:
-    asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
+    _loop_factory = asyncio.SelectorEventLoop
 
 
 async def _batch_download(session: aiohttp.ClientSession, endpoint: str) -> set[Proxy]:
@@ -27,13 +26,11 @@ async def _batch_download(session: aiohttp.ClientSession, endpoint: str) -> set[
             if response.status != 200:
                 return set()
 
-            response = await response.text()
-    except asyncio.TimeoutError:
+            text = await response.text()
+    except TimeoutError:
         return set()
 
-    available = batch_response_parsing(response)
-
-    return available
+    return batch_response_parsing(text)
 
 
 async def _is_proxy_working(
@@ -45,7 +42,7 @@ async def _is_proxy_working(
             URL_sanity.format(scheme=proxy.scheme),
             proxy=f"http://{proxy.peername}",
             allow_redirects=False,
-            timeout=timeout,
+            timeout=aiohttp.ClientTimeout(total=timeout),
         ) as response:
             peername = response.connection.transport.get_extra_info("peername")
 
@@ -56,17 +53,17 @@ async def _is_proxy_working(
     except (
         AttributeError,
         aiohttp.ClientError,
-        asyncio.TimeoutError,
+        TimeoutError,
     ):
         return False
 
 
 class Repository(abc_Repository):
     def batch_download(self) -> set[Proxy]:
-        return asyncio.run(self._batch_download())
+        return asyncio.run(self._batch_download(), loop_factory=_loop_factory)
 
     def reachability(self, available: set[Proxy]) -> tuple[set[Proxy], set[Proxy]]:
-        return asyncio.run(self._reachability(available))
+        return asyncio.run(self._reachability(available), loop_factory=_loop_factory)
 
     async def _batch_download(self) -> set[Proxy]:
         timeout = aiohttp.ClientTimeout(
@@ -78,8 +75,7 @@ class Repository(abc_Repository):
                 *[_batch_download(session, endpoint) for endpoint in URL_freesources]
             )
 
-        available = reduce(lambda x, y: x | y, available)
-        return available
+        return reduce(lambda x, y: x | y, available)
 
     async def _reachability(
         self, available: set[Proxy]
@@ -88,8 +84,8 @@ class Repository(abc_Repository):
             sock_connect=self._timeout, sock_read=self._timeout
         )
 
-        positive = set()
-        negative = set()
+        positive: set[Proxy] = set()
+        negative: set[Proxy] = set()
 
         batchsize = self._batchsize if self._batchsize > 0 else len(available)
         batchsize = min(batchsize, len(available))
@@ -107,7 +103,7 @@ class Repository(abc_Repository):
                         ]
                     )
 
-                    for x in zip(response, batchset):
-                        positive.add(x[1]) if x[0] else negative.add(x[1])
+                    for is_working, proxy in zip(response, batchset):
+                        positive.add(proxy) if is_working else negative.add(proxy)
 
         return positive, negative

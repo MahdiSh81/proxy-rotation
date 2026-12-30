@@ -1,9 +1,8 @@
 import pathlib
 import pickle
 import random
-import typing
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
 from .common import has_async
 from .modelling import Anonymity, Proxy
@@ -49,30 +48,30 @@ class ProxyRotator:
         If cache dir is provided, but cache is invalid for criteria
     """
 
-    _anonymity: typing.Optional[Anonymity]
+    _anonymity: Anonymity | None
     _blockedset: set[Proxy]
-    _cachedir: typing.Optional[pathlib.Path]
-    _countrycodeset: typing.Optional[set[str]]
+    _cachedir: pathlib.Path | None
+    _countrycodeset: set[str] | None
     _crawledset: set[Proxy]
-    _downloaded: typing.Optional[datetime]
+    _downloaded: datetime | None
     _livecheck: bool
     _maxshape: int
     _repository: abc_Repository
     _schedule: float
     _secure: bool
-    _selected: typing.Optional[Proxy]
+    _selected: Proxy | None
 
     def __init__(
         self,
         *,
-        anonymity: typing.Optional[Anonymity] = None,
-        cachedir: typing.Optional[str] = None,
-        countrycodeset: typing.Optional[set[str]] = None,
+        anonymity: Anonymity | None = None,
+        cachedir: str | None = None,
+        countrycodeset: set[str] | None = None,
         livecheck: bool = True,
         maxshape: int = 0,
-        repository: typing.Union[
-            typing.Literal["async", "sequential"], abc_Repository
-        ] = ("async" if has_async else "sequential"),
+        repository: Literal["async", "sequential"] | abc_Repository = (
+            "async" if has_async else "sequential"
+        ),
         schedule: float = 0.0,
         secure: bool = True,
         **kwargs: Any,
@@ -109,7 +108,7 @@ class ProxyRotator:
         return self._crawledset
 
     @property
-    def selected(self) -> typing.Optional[Proxy]:
+    def selected(self) -> Proxy | None:
         """The selected proxy address"""
         return self._selected
 
@@ -197,7 +196,7 @@ class ProxyRotator:
         with cacheset.open("wb") as f:
             pickle.dump(snapshot, f)
 
-    def _download(self):
+    def _download(self) -> None:
         available = self._repository.batch_download()
         available = available - self._blockedset
 
@@ -210,10 +209,9 @@ class ProxyRotator:
         self._crawledset.update(positive)
         self._blockedset.update(negative)
 
-        if self._maxshape > 0:
-            abundance = len(self._crawledset) > self._maxshape
-
-            if abundance:
-                self._crawledset = set(random.sample(self._crawledset, self._maxshape))
+        if self._maxshape > 0 and len(self._crawledset) > self._maxshape:
+            self._crawledset = set(
+                random.sample(tuple(self._crawledset), self._maxshape)
+            )
 
         self._downloaded = datetime.now()

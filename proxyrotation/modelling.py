@@ -1,9 +1,10 @@
 import enum
 from dataclasses import dataclass, field
+from typing import Self
 
 
-class Anonymity(str, enum.Enum):
-    """The enum for proxy anonimity"""
+class Anonymity(enum.StrEnum):
+    """The enum for proxy anonymity"""
 
     high = "elite proxy"
     medium = "anonymous"
@@ -11,14 +12,14 @@ class Anonymity(str, enum.Enum):
     unknown = "unknown"
 
     @classmethod
-    def from_string(cls, value: str) -> "Anonymity":
+    def from_string(cls, value: str) -> Self:
         try:
             return cls(value)
         except ValueError:
-            return Anonymity.unknown
+            return cls.unknown
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class Proxy:
     """proxy address object
 

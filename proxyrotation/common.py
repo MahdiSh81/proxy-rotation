@@ -1,5 +1,4 @@
 import ipaddress
-import typing
 
 from bs4 import BeautifulSoup as BS
 
@@ -15,7 +14,7 @@ except ImportError:
     has_async = False
 
 
-def is_ipv4_address(address: typing.Union[str, Proxy]) -> bool:
+def is_ipv4_address(address: str | Proxy) -> bool:
     """If a proxy address conforms to a IPv4 address"""
     if isinstance(address, Proxy):
         address = address.host
@@ -30,13 +29,14 @@ def is_ipv4_address(address: typing.Union[str, Proxy]) -> bool:
 def batch_response_parsing(response: str) -> set[Proxy]:
     """parses batch of proxy addresses from a raw HTML response"""
     soup = BS(response, "html.parser")
+    cells = soup.find_all("td")
 
     candidateset = zip(
-        map(lambda x: x.text.lower(), soup.findAll("td")[::8]),
-        map(lambda x: x.text.lower(), soup.findAll("td")[1::8]),
-        map(lambda x: x.text.upper(), soup.findAll("td")[2::8]),
-        map(lambda x: x.text.lower(), soup.findAll("td")[4::8]),
-        map(lambda x: x.text.lower(), soup.findAll("td")[6::8]),
+        map(lambda x: x.text.lower(), cells[::8]),
+        map(lambda x: x.text.lower(), cells[1::8]),
+        map(lambda x: x.text.upper(), cells[2::8]),
+        map(lambda x: x.text.lower(), cells[4::8]),
+        map(lambda x: x.text.lower(), cells[6::8]),
     )
 
     available = set()
