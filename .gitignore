@@ -10,6 +10,7 @@ __pycache__/
 
 # packaging
 dist/
+poetry.lock
 
 # PIP
 **/*.egg-info/
